@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>高空竹棚作業 VR 安全訓練 | CIC 流程標準版</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="manifest" href="manifest.webmanifest" />
+  </head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Screen FX Overlays -->
+  <div id="fx-vignette" class="fx-layer"></div>
+  <div id="fx-flash" class="fx-layer"></div>
+  <div id="fx-fade" class="fx-layer"></div>
+
+  <!-- 3D Spatial Hint / SnapZone Markers (HintManager + HintTagControl) -->
+  <div id="hotspot-layer" class="hidden"></div>
+
+  <!-- Minimal Non-Intrusive Top HUD -->
+  <header id="hud-top" class="hidden">
+    <div class="hud-chip hud-left">
+      <span class="cic-dot"></span>
+      <span id="hud-step-label">步驟 1/11 • 案例導入</span>
+      <span id="hud-mode-tag" class="mode-pill">訓練模式</span>
+    </div>
+    <div class="hud-chip hud-right">
+      <label class="hud-mini-btn" title="載入自訂 3D 工人 (.glb)">
+        載入 .glb
+        <input id="input-glb-file" type="file" accept=".glb,.gltf" hidden />
+      </label>
+      <button id="btn-vo" class="hud-mini-btn active" title="粵語語音旁白">🗣️ 語音開</button>
+      <button id="btn-audio" class="hud-mini-btn" title="音效開關">🔊</button>
+      <button id="btn-reset-cam" class="hud-mini-btn" title="重置視角">↺</button>
+      <button id="btn-xr" class="hud-mini-btn xr-btn hidden">進入 VR</button>
+    </div>
+  </header>
+
+  <!-- InteractStep Floating Action Bar (bottom-center helper during InteractStep) -->
+  <div id="interact-bar" class="hidden">
+    <div class="interact-badge">你要做</div>
+    <div id="interact-prompt" class="interact-prompt"></div>
+    <div id="interact-extra-actions" class="interact-actions"></div>
+    <button id="btn-next-action" type="button" class="interact-go-btn next-action hidden"></button>
+  </div>
+
+  <!-- Subtitle / VO Bar (VOControl) -->
+  <div id="subtitle-box" class="hidden">
+    <div class="speaker-avatar" title="安全主任旁白"></div>
+    <div class="subtitle-content">
+      <div id="subtitle-speaker" class="subtitle-speaker">現場安全主任</div>
+      <div id="subtitle-text" class="subtitle-text"></div>
+    </div>
+    <button id="btn-skip-step" class="skip-btn hidden">跳過 (Space)</button>
+  </div>
+
+  <!-- CIC OFFICIAL STYLE FLOATING MC CARD (O_MCCanvas — exact green/white/mint cube look!) -->
+  <div id="mc-canvas" class="mc-overlay hidden">
+    <div class="mc-wrapper">
+      <!-- Top floating 3D ?? green cube -->
+      <div class="mc-q-cube">
+        <div class="mc-q-face front">?</div>
+        <div class="mc-q-face side">?</div>
+      </div>
+
+      <!-- White slanted-stripe question card -->
+      <div class="mc-question-card">
+        <div class="mc-stripe-bar"></div>
+        <div id="mc-question-text" class="mc-question-text"></div>
+      </div>
+
+      <!-- 3 Mint/Cyan pill option rows with 3D tilted A / B / C cube badges -->
+      <div id="mc-options-list" class="mc-options-list"></div>
+
+      <!-- Confirm Button (O_MCCanvas_ConfirmButton) -->
+      <div class="mc-confirm-row">
+        <button id="btn-mc-confirm" class="mc-confirm-btn" disabled>確認答案</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CIC RED ALERT / CONSEQUENCE FEEDBACK OVERLAY (O_RedCanvas / StepComplete) -->
+  <div id="feedback-modal" class="overlay-screen hidden">
+    <div id="feedback-card" class="cic-feedback-card wrong">
+      <div id="feedback-banner" class="feedback-banner">✗ 危險操作警告</div>
+      <div class="feedback-body">
+        <h2 id="feedback-title"></h2>
+        <p id="feedback-desc"></p>
+        <div class="feedback-law">
+          <div class="feedback-law-head">職安健守則重點</div>
+          <ul id="feedback-rules"></ul>
+          <div id="feedback-source" class="feedback-source"></div>
+        </div>
+        <div class="feedback-actions">
+          <button id="btn-feedback-retry" class="cic-btn-outline">重新操作</button>
+          <button id="btn-feedback-next" class="cic-btn-green">繼續下一步</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN MENU (MainUIManager + ModuleUIManager — clean CIC bright glass style) -->
+  <div id="screen-menu" class="overlay-screen">
+    <div class="menu-scrim"></div>
+    <div class="cic-menu-card">
+      <div class="cic-brand-header">
+        <div class="cic-logo-mark">VR</div>
+        <div>
+          <div class="cic-brand-sub">香港建造業職安健 • CIC 流程架構標準版</div>
+          <h1>高空竹棚安全訓練系統</h1>
+        </div>
+      </div>
+
+      <div class="cic-module-summary">
+        <div class="mod-tag">單元：外牆雙排竹棚維修（離地 18 米 • 3 章節 11 步驟）</div>
+        <p>完整第一身實戰流程：<strong>真實案例 → 親手穿戴 4 件 PPE → 表格五核查 → 踏出竹棚 → 3 點棚架巡檢 → 缺陷修補 → 親手扣獨立救生繩 → 工具防墜 → 親手批盪修補外牆 → 突發雷暴撤離 → 分類評核報告</strong>。</p>
+      </div>
+
+      <div class="cic-form-row">
+        <label for="input-trainee-id">學員編號 / 姓名</label>
+        <input id="input-trainee-id" type="text" value="S001" placeholder="例：S001 / 陳大文" maxlength="32" />
+      </div>
+
+      <div class="cic-form-row">
+        <label>訓練模式</label>
+        <div class="cic-mode-grid">
+          <button class="cic-mode-btn active" data-mode="training">
+            <strong>訓練模式</strong>
+            <span>附 3D 空間指引、答錯可重試</span>
+          </button>
+          <button class="cic-mode-btn" data-mode="assessment">
+            <strong>評核模式</strong>
+            <span>減少提示、計分並自動存檔</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="cic-menu-actions">
+        <button id="btn-start" class="cic-btn-green cic-btn-lg">開始訓練（含粵語語音旁白）</button>
+        <button id="btn-xr-menu" class="cic-btn-green cic-btn-lg hidden" type="button">戴頭盔進入 VR</button>
+      </div>
+
+      <div class="cic-menu-foot">
+        依據：勞工處《建築地盤（安全）規例》第 VA 部 • 《竹棚架工作安全守則》（2024 第五版）
+      </div>
+    </div>
+  </div>
+
+  <!-- CIC CATEGORIZED REPORT (ReportUIManager + ReportDetailsButton + AdditionalInfo) -->
+  <div id="screen-report" class="overlay-screen hidden">
+    <div class="menu-scrim"></div>
+    <div class="cic-report-card">
+      <div class="cic-brand-header">
+        <div class="cic-logo-mark">✓</div>
+        <div>
+          <div class="cic-brand-sub">表現分析與法例記錄</div>
+          <h2>高空竹棚安全訓練 — 成績報告</h2>
+        </div>
+        <div id="rep-stamp" class="rep-stamp pass">合格</div>
+      </div>
+
+      <div class="rep-kpi-row">
+        <div class="rep-kpi">
+          <div id="rep-score" class="rep-kpi-val">100 / 100</div>
+          <div class="rep-kpi-lbl">總得分</div>
+        </div>
+        <div class="rep-kpi">
+          <div id="rep-correct" class="rep-kpi-val">4 / 4</div>
+          <div class="rep-kpi-lbl">一次正確步驟</div>
+        </div>
+        <div class="rep-kpi">
+          <div id="rep-meta" class="rep-kpi-val small">S001 • 訓練</div>
+          <div class="rep-kpi-lbl">學員與模式</div>
+        </div>
+      </div>
+
+      <div class="rep-list-title">各步驟詳細操作記錄（點擊可展開法例重點）</div>
+      <div id="rep-steps-list" class="rep-steps-list"></div>
+
+      <div class="rep-footer-actions">
+        <div id="rep-save-status" class="rep-save-status" role="status"></div>
+        <button id="btn-restart-all" class="cic-btn-outline">返回主選單</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-screen">
+    <div class="loader-ring"></div>
+    <div class="loader-text">正在載入香港地盤 3D 竹棚訓練場景…</div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
