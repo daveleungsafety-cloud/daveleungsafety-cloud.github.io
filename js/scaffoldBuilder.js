@@ -324,6 +324,13 @@ export function buildBambooScaffold(scene) {
     }
   });
 
+  // Close-boarded landing bridging the doorway threshold to the deck, with a toe-board on each side.
+  for (let n = 0; n < 2; n++) {
+    const landing = new THREE.Mesh(new RoundedBoxGeometry(1.7, 0.055, 0.169, 1, 0.005), plankMat);
+    landing.position.set(2.35, deckY + 0.06, deckInner - 0.085 - n * 0.17);
+    landing.receiveShadow = true;
+    scaffoldGroup.add(landing);
+  }
   // Toe-boards (220 mm) on all four sides; the inner board leaves the exit doorway (x = 1.5..3.2) open.
   const toeEdgeMat = new THREE.MeshStandardMaterial({ color: '#e8b004', roughness: 0.6 });
   const endDepth = zOuter - 0.02 - deckInner;
@@ -333,6 +340,8 @@ export function buildBambooScaffold(scene) {
     [3.695, zInner + 0.06, 0.99, 0.04],
     [-4.17, deckInner + endDepth / 2, 0.04, endDepth],
     [4.17, deckInner + endDepth / 2, 0.04, endDepth],
+    [1.52, deckInner - 0.13, 0.04, 0.42],
+    [3.18, deckInner - 0.13, 0.04, 0.42],
   ].forEach(([x, z, w, d]) => {
     const toe = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, d), plankMat);
     toe.position.set(x, deckY + 0.19, z);

@@ -362,6 +362,8 @@ export function createVR({ renderer, scene, camera, fpRig, sound, state, steps, 
   }
   const entry = ['#btn-xr', '#btn-xr-menu'].map($);
   entry.forEach((el) => el.addEventListener('click', () => enter().catch(() => (el.textContent = '未能進入 VR，請再試'))));
+  // Immersive Quest app: the browser grants a session on launch, so go straight into VR.
+  navigator.xr?.addEventListener('sessiongranted', () => enter().catch(() => {}));
   navigator.xr?.isSessionSupported('immersive-vr').then((ok) => ok && entry.forEach((el) => el.classList.remove('hidden')));
 
   return {

@@ -355,7 +355,7 @@ export function buildHongKongSite(scene, renderer) {
     }
   }
 
-  [-6.8, -2.2, 2.2, 6.8].forEach((px) => {
+  [-6.8, -2.2, 3.75, 6.8].forEach((px) => { // none may cross the exit doorway (x = 1.5..3.2)
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 31, 12), pipeMat);
     pipe.position.set(px, 15.5, -1.05);
     pipe.castShadow = true;
