@@ -213,7 +213,7 @@ export function buildBambooScaffold(scene) {
   const deckY = 18.0;
   const minY = 0;
   const maxY = 23.0;
-  const xs = [-4.2, -2.8, -1.45, 0.0, 1.45, 2.8, 4.2];
+  const xs = [-4.2, -2.8, -1.45, 0.0, 1.45, 3.3, 4.2]; // no standard inside the exit doorway (x = 1.5..3.2)
   const zInner = -0.78;
   const zOuter = 0.42;
 
@@ -275,7 +275,8 @@ export function buildBambooScaffold(scene) {
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.03), steelMat);
       plate.position.set(x, y, -1.14);
       scaffoldGroup.add(plate);
-      addBambooPole([x + 0.07, y - 0.04, -1.15], [x + 0.07, y - 0.04, zInner + 0.03], 0.024, bambooHorizMat);
+      const sx = x === 1.45 ? x - 0.07 : x + 0.07; // keep the strut clear of the doorway
+      addBambooPole([sx, y - 0.04, -1.15], [sx, y - 0.04, zInner + 0.03], 0.024, bambooHorizMat);
       [-0.012, 0.012].forEach((dy) => {
         const from = new THREE.Vector3(x - 0.04, y + dy, -1.13);
         const to = new THREE.Vector3(x, y + 0.05 + dy, zInner);
