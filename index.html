@@ -17,7 +17,7 @@
     }
   </script>
   <link rel="manifest" href="manifest.webmanifest" />
-  </head>
+</head>
 <body>
   <div id="canvas-container"></div>
 
@@ -203,5 +203,6 @@
   </div>
 
   <script type="module" src="./js/main.js"></script>
+  <script>navigator.serviceWorker?.register('./sw.js');</script>
 </body>
 </html>

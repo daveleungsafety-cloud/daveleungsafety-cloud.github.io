@@ -228,8 +228,12 @@ function hideAllStepUIs() {
   fpRig.setHeldProp(null);
 }
 
-function recordStepLog(step, passedFirstTry, earnedPoints, chosenSummary) {
+// Life-threatening outcomes: training must redo the step, assessment fails outright.
+const FATAL_CONSEQUENCES = new Set(['fall', 'bamboo_snap', 'arrested_fall', 'hammer_drop']);
+
+function recordStepLog(step, passedFirstTry, earnedPoints, chosenSummary, fatal = false) {
   const existing = state.stepLogs[step.index];
+  const hadFatal = fatal || !!existing?.fatal;
   if (!existing) {
     state.stepLogs[step.index] = {
       stepIndex: step.index,
@@ -253,6 +257,7 @@ function recordStepLog(step, passedFirstTry, earnedPoints, chosenSummary) {
           : existing.points;
     }
   }
+  state.stepLogs[step.index].fatal = hadFatal;
 }
 
 // --- Core CIC 10-Step Runner ---
@@ -523,7 +528,7 @@ function triggerAnchorChoice(step, target) {
   els.interactBar.classList.add('hidden');
   scaffold.setAnchorHintsVisible(false);
 
-  recordStepLog(step, !!target.isCorrect, target.isCorrect ? step.maxPoints : 0, target.label);
+  recordStepLog(step, !!target.isCorrect, target.isCorrect ? step.maxPoints : 0, target.label, FATAL_CONSEQUENCES.has(target.consequence));
 
   state.phase = 'consequence';
   state.consequenceType = target.consequence;
@@ -698,7 +703,7 @@ function submitMcOption() {
   if (!step || !opt || state.phase !== 'step') return;
 
   els.mcCanvas.classList.add('hidden');
-  recordStepLog(step, opt.isCorrect, opt.isCorrect ? step.maxPoints : 0, `[${opt.letter}] ${opt.text}`);
+  recordStepLog(step, opt.isCorrect, opt.isCorrect ? step.maxPoints : 0, `[${opt.letter}] ${opt.text}`, FATAL_CONSEQUENCES.has(opt.consequence));
 
   if (opt.consequence === 'hammer_secure') {
     scaffold.secureHammer();
@@ -772,6 +777,8 @@ function openFeedbackModal(isCorrect, title, desc, rules, source, allowRetry) {
   els.feedbackRules.innerHTML = (rules || []).map((r) => `<li>${r}</li>`).join('');
   els.feedbackSource.textContent = source || '';
   els.btnFeedbackRetry.classList.toggle('hidden', !allowRetry);
+  const mustRetry = !isCorrect && allowRetry && !!state.stepLogs[state.stepIdx]?.fatal;
+  els.btnFeedbackNext.classList.toggle('hidden', mustRetry);
   els.btnFeedbackNext.textContent = state.stepIdx >= CIC_MODULE.steps.length - 1 ? '查看完整成績報告' : '繼續下一步';
   els.feedbackModal.classList.remove('hidden');
 }
@@ -790,11 +797,13 @@ function enterReport() {
   const totalScore = logs.reduce((acc, l) => acc + l.points, 0);
   const maxTotal = logs.reduce((acc, l) => acc + l.maxPoints, 0) || 100;
   const firstPassCount = logs.filter((l) => l.firstTryPass).length;
-  const passed = totalScore >= Math.round(maxTotal * 0.75);
+  const fatalCount = logs.filter((l) => l.fatal).length;
+  const failedByFatal = state.mode === 'assessment' && fatalCount > 0;
+  const passed = !failedByFatal && totalScore >= Math.round(maxTotal * 0.75);
 
   els.repScore.textContent = `${totalScore} / ${maxTotal}`;
   els.repCorrect.textContent = `${firstPassCount} / ${logs.length}`;
-  els.repMeta.replaceChildren(...[state.traineeId, state.mode === 'training' ? '訓練' : '評核'].map((s, i) => Object.assign(document.createElement('span'), { textContent: i ? ` • ${s}` : s })));
+  els.repMeta.replaceChildren(...[state.traineeId, state.mode === 'training' ? '訓練' : '評核', ...(failedByFatal ? [`致命錯誤 ${fatalCount} 項，評核不合格`] : [])].map((s, i) => Object.assign(document.createElement('span'), { textContent: i ? ` • ${s}` : s })));
   els.repStamp.textContent = passed ? '合格' : '需重溫';
   els.repStamp.className = `rep-stamp ${passed ? 'pass' : 'fail'}`;
 
@@ -804,7 +813,7 @@ function enterReport() {
     item.className = 'rep-step-item';
     item.innerHTML = `
       <div class="rep-step-top">
-        <span class="rep-step-badge ${log.firstTryPass ? 'ok' : 'err'}">${log.firstTryPass ? '✓ 合格' : '✗ 曾犯錯'}</span>
+        <span class="rep-step-badge ${log.firstTryPass ? 'ok' : 'err'}">${log.fatal ? '✗ 致命錯誤' : log.firstTryPass ? '✓ 合格' : '✗ 曾犯錯'}</span>
         <span class="rep-step-title">${log.category}：${log.title}</span>
         <strong style="color:#4c9118;font-size:13px;">${log.points}/${log.maxPoints} 分 ▾</strong>
       </div>
@@ -835,6 +844,7 @@ function enterReport() {
       title: l.title,
       chosen: l.chosenSummary,
       firstTry: l.firstTryPass,
+      fatal: !!l.fatal,
       attempts: l.attempts,
       points: l.points,
       max: l.maxPoints,
